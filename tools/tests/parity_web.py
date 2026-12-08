@@ -7,6 +7,10 @@ histories (seeded, so the same every run), runs the web code on them, and writes
 web computed next to the histories as tools/tests/fixtures/quant_parity.lua.
 test_quant_parity.lua feeds the same histories to Quant.lua and compares every number.
 
+Quant (z, mean, sd, half-life, net gain) is compared on daily inputs only: both sides use one
+price a day (the web's merged daily series: the collector's last price of each UTC day), so each
+item's daily series is written to the fixture, and the Lua test feeds it to Quant.lua.
+
     parity_web.py write    regenerate the fixture from the web code (needs the web checkout)
     parity_web.py check    recompute from the web code and fail if it differs from the fixture
                            (exit 0 and a note when the web checkout isn't there)
@@ -154,39 +158,24 @@ CREATE INDEX snapshots_market_t ON snapshots (market, t);
 
 def web_numbers(web, cdb, markets):
     from goonweb import analytics, feature_arbitrage as fa, feature_flips as ff, feature_quant as fq
-    out = {"flips": {}, "quant": {}, "arb": [], "arb_web": []}
+    out = {"flips": {}, "quant": {}, "arb": []}
     for slug in MARKETS:
         rows, _ = ff.compute(cdb, slug)
         out["flips"][slug] = {r["item"]: r for r in rows}
-        scr = fq.screen(cdb, slug)
+        scr = fq.screen(cdb, slug)   # collector only (parsed=None): the merged daily series is the collector's
+        merged = fq.merged_daily(cdb, slug, None, scr.end)
         q = {}
         for iid, st in scr.rows.items():
-            # the two ways the web computes z (hourly snapshots through the daily SQL sums, and analytics.zscore) agree
-            prices = [analytics.Price(t, r[1]) for t, r in zip(markets[slug]["times"], markets[slug]["items"][iid]) if r]
-            zs = analytics.zscore(prices, fq.Z_DAYS, scr.end)
-            assert (zs is None) == (st.z is None) and (zs is None or abs(zs - st.z) <= 1e-9 * max(1, abs(zs))), (slug, iid, zs, st.z)
+            days = merged.get(iid, [])
+            assert all(d.source == "collector" for d in days)
             q[iid] = {"z": st.z, "mean": st.mean, "sd": st.sd, "current": st.current, "half_life": st.half_life,
-                      "gain": fq.reversion_gain(st.mean, st.current, slug)}
+                      "gain": fq.reversion_gain(st.mean, st.current, slug),
+                      # one price a UTC day: the day's last priced snapshot
+                      "series": [(d.day, d.price) for d in days]}
         out["quant"][slug] = {"end": scr.end, "rows": q}
     houses = {slug: fa.load_house(cdb, slug) for slug in MARKETS}
-    out["arb_web"] = fa.opportunities(houses)         # the web as it is: sold/day without the snapshot before the window
-    # The same with the snapshot just before the 7-day window read too, as Flips reads it
-    # (the interval crossing into the window is watched time and its sales count).
-    keep = fa.SOLD_DAYS
-    try:
-        lead = {}
-        for slug in MARKETS:
-            ts = markets[slug]["times"]
-            first = min(t for t in ts if t >= ts[-1] - keep * DAY)
-            before = [t for t in ts if t < first and first - t <= analytics.WATCH_GAP]
-            lead[slug] = (ts[-1] - max(before)) / DAY if before else keep
-        # one window per house: a house's own lead, not the other's
-        houses = {}
-        for slug in MARKETS:
-            fa.SOLD_DAYS = lead[slug]
-            houses[slug] = fa.load_house(cdb, slug)
-    finally:
-        fa.SOLD_DAYS = keep
+    # load_house reads the snapshot just before the 7-day window itself (within 12 h), as Flips does:
+    # nothing to add here.
     out["arb"] = fa.opportunities(houses)
     out["cuts"] = {slug: analytics.cut_rate(slug) for slug in MARKETS}
     out["constants"] = {"undercut": analytics.UNDERCUT, "share": analytics.SELL_SHARE}
@@ -263,7 +252,6 @@ def fixture_text(web_ref, commit, markets, nums):
     e["flips"] = {slug: {iid: flip(r) for iid, r in nums["flips"][slug].items()} for slug in MARKETS}
     e["quant"] = {slug: {"endT": nums["quant"][slug]["end"], "rows": nums["quant"][slug]["rows"]} for slug in MARKETS}
     e["arb"] = arb(nums["arb"])
-    e["arb_sold_day_web"] = {"%d:%s" % (r["item"], r["sell_slug"]): r["sold_day"] for r in nums["arb_web"]}
     e["cuts"] = nums["cuts"]
     e["constants"] = nums["constants"]
     e["daily"] = nums["daily"]
@@ -299,10 +287,7 @@ def run(mode):
         print("parity_web: the web code at %s computes different numbers than the fixture holds; "
               "run `parity_web.py write`, then test_quant_parity.lua, and see which side moved" % commit)
         return 1
-    web = {"%d:%s" % (r["item"], r["sell_slug"]): r["sold_day"] for r in nums["arb_web"]}
-    diff = [r for r in nums["arb"] if web.get("%d:%s" % (r["item"], r["sell_slug"])) != r["sold_day"]]
-    n = len(nums["arb"])
-    print("parity_web: fixture matches the web code at %s; %d of %d arbitrage rows differ in sold/day without the snapshot before the window" % (commit, len(diff), n))
+    print("parity_web: fixture matches the web code at %s" % commit)
     return 0
 
 

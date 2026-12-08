@@ -100,15 +100,21 @@ end
 local H = fi.History
 -- An item's history as the addon holds it: a point per scan, with the units that left since
 -- the scan before (when it was no more than 12 hours earlier). 0 listed = a point with no price.
+-- The addon has no point before the item was first listed (nothing is recorded for an item it
+-- has never seen), so the snapshots before its first listing are not points here either.
 local function build(times, triples)
   local h, seen, qty, min, mkt, prevT, prevQ = {}, nil, 0, nil, nil, nil, 0
+  local listed = false
   for k, t in ipairs(times) do
     local q, p, mn = triples[3 * k - 2], triples[3 * k - 1], triples[3 * k]
-    local sold = (prevT and t - prevT <= 12 * 3600) and math.max(0, prevQ - q) or 0
-    h[#h + 1], h[#h + 2], h[#h + 3], h[#h + 4] = t, p, q, sold
-    prevT, prevQ = t, q
-    if q > 0 then seen, mkt = t, p end
-    qty, min = q, q > 0 and mn or nil
+    if q > 0 then listed = true end
+    if listed then
+      local sold = (prevT and t - prevT <= 12 * 3600) and math.max(0, prevQ - q) or 0
+      h[#h + 1], h[#h + 2], h[#h + 3], h[#h + 4] = t, p, q, sold
+      prevT, prevQ = t, q
+      if q > 0 then seen, mkt = t, p end
+      qty, min = q, q > 0 and mn or nil
+    end
   end
   return { h = h, mkt = mkt, seen = seen, qty = qty, min = min }
 end
@@ -189,18 +195,21 @@ do
   for i = 2, #list do check((list[i - 1].score or -math.huge) >= (list[i].score or -math.huge), "routes are in score order") end
 end
 
--- ---------------------------------------------------------------- Quant: the maths on the hourly series
+-- ---------------------------------------------------------------- Quant: on daily inputs
+-- Both sides use one price a UTC day (the web's merged daily series). The fixture holds each
+-- item's daily series as the web built it; here it's fed to Quant.lua's maths.
 for slug, which in pairs({ horde = "home", neutral = "neutral" }) do
-  local m, exp = fx.markets[slug], fx.expect.quant[slug]
+  local exp = fx.expect.quant[slug]
   local cut = fi:CutRate(which)
+  -- the window ends at the day's start, not at the snapshot's time of day: a daily price stands
+  -- for its whole day, and the addon ends the window at the market's latest day (Q.EndTime)
+  local endDay = Q.EndTime(exp.endT)
   local nz = 0
   for id, w in pairs(exp.rows) do
     local ts, ps = {}, {}
-    for k, t in ipairs(m.times) do
-      if m.items[id][3 * k - 2] > 0 then ts[#ts + 1], ps[#ps + 1] = t, m.items[id][3 * k - 1] end
-    end
+    for i, day in ipairs(w.series) do ts[i], ps[i] = day[1] * DAY, day[2] end
     local tag = ("%s quant item %d "):format(slug, id)
-    local win = Q.Window(ts, ps, Q.Z_DAYS, exp.endT)
+    local win = Q.Window(ts, ps, Q.Z_DAYS, endDay)
     same(win.z, w.z, tag .. "z")
     if w.mean then
       same(win.mean, w.mean, tag .. "mean")

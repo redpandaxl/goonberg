@@ -106,14 +106,18 @@ end
 for slug, realm in pairs({ horde = home, neutral = neutral }) do
   local m = fx.markets[slug]
   for id, tr in pairs(m.items) do
-    local h, prevT, prevQ, seen, mkt, qty, min = {}, nil, 0, nil, nil, 0, nil
+    local h, prevT, prevQ, seen, mkt, qty, min, listed = {}, nil, 0, nil, nil, 0, nil, false
     for k, t in ipairs(m.times) do
       local q, p, mn = tr[3 * k - 2], tr[3 * k - 1], tr[3 * k]
-      local sold = (prevT and t - prevT <= 12 * 3600) and math.max(0, prevQ - q) or 0
-      h[#h + 1], h[#h + 2], h[#h + 3], h[#h + 4] = t, p, q, sold
-      prevT, prevQ = t, q
-      if q > 0 then seen, mkt = t, p end
-      qty, min = q, q > 0 and mn or nil
+      -- (no point before the item was first listed, as in the addon)
+      if q > 0 then listed = true end
+      if listed then
+        local sold = (prevT and t - prevT <= 12 * 3600) and math.max(0, prevQ - q) or 0
+        h[#h + 1], h[#h + 2], h[#h + 3], h[#h + 4] = t, p, q, sold
+        prevT, prevQ = t, q
+        if q > 0 then seen, mkt = t, p end
+        qty, min = q, q > 0 and mn or nil
+      end
     end
     realm.items[id] = { h = h, mkt = mkt, seen = seen, qty = qty, min = min }
   end
