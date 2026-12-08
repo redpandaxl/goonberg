@@ -730,6 +730,8 @@ end
 local CHECKS = {
   { "overview" }, { "deals", "Deals", function(v) FI.DealsTab.view = v end }, { "deals", "Resets", function(v) FI.DealsTab.view = v end }, { "arbitrage" }, { "darkmoon" }, { "crates" },
   { "lab", "Weekly flip", function(v) FI.LabTab.strategy = "weekly" end }, { "lab", "Buy the dip", function(v) FI.LabTab.strategy = "dip" end },
+  { "lab", "Flips", function(v) FI.LabTab.strategy = "flips" end }, { "lab", "Arbitrage", function(v) FI.LabTab.strategy = "arb" end },
+  { "lab", "Cheap (z-score)", function(v) FI.LabTab.strategy = "cheap" end }, { "lab", "Rich (z-score)", function(v) FI.LabTab.strategy = "rich" end },
   { "loot" },
   { "chart", "Chart", function(v) FI.ChartTab.view = v end }, { "chart", "Profile", function(v) FI.ChartTab.view = v end },
   { "craft", "Overview", function(v) FI.CraftTab.view = v end }, { "craft", "Recipes", function(v) FI.CraftTab.view = v end },

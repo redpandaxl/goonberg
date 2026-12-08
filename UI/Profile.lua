@@ -112,7 +112,7 @@ function T:BuildProfile(tab)
   prof:Hide()
   tab.profile = prof
   prof.price = panel(prof, "Price", 7)
-  prof.trade = panel(prof, "Trading", 7)
+  prof.trade = panel(prof, "Trading", 9)
   prof.week = weekPanel(prof)
   prof.make = panel(prof, "Making It", 7)
   prof.used = panel(prof, "Used In", 7)
@@ -196,6 +196,13 @@ function T:DrawProfile(id)
       for _, m in ipairs(moves) do avg = avg + m end
       t:Set(6, "Moves a day (average)", #moves > 0 and ("%.1f%%"):format(avg / #moves) or "-")
       t:Set(7, "Days of prices", FI.Number(#s.days))
+      -- how far the price is from its 30-day mean, and how fast it has come back (Quant.lua)
+      local Q = FI.Quant
+      local q = Q.FromSeries(s, Q.EndTime(Q.AsOf(FI:Realm(), now)), FI:CutRate())
+      if q then
+        t:Set(8, "z-score (30 days)", q.z and ("%+.2f"):format(q.z) or "-", q.z and (q.z < 0 and C.up or C.down) or nil)
+        t:Set(9, "Half-life", q.halfLife and ("%.1f days"):format(q.halfLife) or "not reverting", not q.halfLife and C.muted or nil)
+      end
     end
   end
 

@@ -64,6 +64,7 @@ UI\Arbitrage.lua
 UI\Darkmoon.lua
 UI\Crates.lua
 UI\Lab.lua
+UI\Quant.lua
 UI\Casino.lua
 UI\Slots.lua
 UI\Goblins.lua

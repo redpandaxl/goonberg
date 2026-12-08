@@ -175,7 +175,8 @@ function T:Build(parent)
   self.frame = tab
   self.rows = {}
 
-  local strat = W.Dropdown(tab, { { "Weekly flip", "weekly" }, { "Buy the dip", "dip" } },
+  local strat = W.Dropdown(tab, { { "Weekly flip", "weekly" }, { "Buy the dip", "dip" }, { "Flips", "flips" }, { "Arbitrage", "arb" },
+      { "Cheap (z-score)", "cheap" }, { "Rich (z-score)", "rich" } },
     function(v) T.strategy = v; T:Refresh() end, 130, "Strategy")
   strat:SetPoint("TOPLEFT", 16, -16)
   strat:Select(self.strategy)
@@ -204,6 +205,7 @@ function T:Build(parent)
 
   local daily = W.Button(tab, "Sells daily", nil, 26, "pill")
   daily:SetPoint("TOPRIGHT", -16, -16)
+  self.dailyButton = daily
   daily:SetSelected(self.daily)
   daily:SetScript("OnClick", function(b) T.daily = not T.daily; b:SetSelected(T.daily); T:Refresh() end)
   daily:SetScript("OnEnter", function(b)
@@ -218,6 +220,7 @@ function T:Build(parent)
   local tbl = W.Box(tab, C.panel, C.border)
   tbl:SetPoint("TOPLEFT", 16, -54)
   tbl:SetPoint("BOTTOMRIGHT", -16, 16)
+  self.table = tbl
   local head = W.TableHeader(tbl, 30)
   local cols = { { key = "name", label = "Item", x = 12, dir = 1 } }
   for _, col in ipairs(COLS) do cols[#cols + 1] = { key = col.key, label = col.label, r = col.r, dir = -1 } end
@@ -246,6 +249,18 @@ function T:Refresh()
   if not self.frame then return end
   local weekly = self.strategy ~= "dip"
   self.stratChoice:Select(self.strategy)
+  -- Flips, Arbitrage and Cheap/Rich (UI/Quant.lua) take over the table
+  local quant = FI.QuantView.KIND[self.strategy]
+  self.basketChoice:SetShown(not quant)
+  self.dailyButton:SetShown(not quant)
+  self.table:SetShown(not quant)
+  if quant then
+    for _, c in ipairs(self.weeklyCtl) do c:Hide() end
+    for _, c in ipairs(self.dipCtl) do c:Hide() end
+    FI.QuantView:Refresh()
+    return
+  end
+  FI.QuantView:Hide()
   self.basketChoice:Select(self.basket)
   for _, c in ipairs(self.weeklyCtl) do c:SetShown(weekly) end
   for _, c in ipairs(self.dipCtl) do c:SetShown(not weekly) end

@@ -1,6 +1,6 @@
 local fi = dofile("tools/tests/addon.lua")
 local noop = function() end
-local widget = { Select=noop, ClearAllPoints=noop, SetPoint=noop, SetText=noop, SetCount=noop, Show=noop, Hide=noop, Fit=noop }
+local widget = { Select=noop, ClearAllPoints=noop, SetPoint=noop, SetText=noop, SetCount=noop, Show=noop, Hide=noop, Fit=noop, SetShown=noop }
 fi.Widgets = { MoneyColumn=function() return widget end, SortRows=noop }
 fi.colors = {}
 local realm, pack = {lastScan=1}, {}
@@ -9,8 +9,10 @@ function fi:CutText() return "5%" end
 fi.Pack = { Items=function() return pack end }
 fi.load("Lab")
 fi.load("UI/Lab")
+fi.QuantView = { KIND = {}, Hide = noop }
 local lab, tab = fi.Lab, fi.LabTab
 tab.frame, tab.stratChoice, tab.basketChoice = widget, widget, widget
+tab.dailyButton, tab.table = widget, widget
 tab.weeklyCtl, tab.dipCtl = {}, {}
 tab.list, tab.empty, tab.footer = widget, widget, widget
 local runs = 0

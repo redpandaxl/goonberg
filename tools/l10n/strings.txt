@@ -3083,3 +3083,45 @@ no exit
 exited
 open
 Usage: /goon paper open <name> [qty|gold] [exit day <weekday>|exit after <days>|exit target <pct>%] [list <watchlist>]  |  /goon paper list  |  /goon paper show <name>  |  /goon paper delete <name>
+%d items have no half-life (their price isn't reverting): 'Show items with no half-life' lists them.
+%d. %s  %s a day  (buy %s, sell %s, %+.0f%%, %s sold a day, %d listed)
+%d. %s  z %+.2f, now %s vs 30-day mean %s, half-life %s, net gain %s each
+%s items by their 30-day z-score, %s first. Net gain: buy now, sell at the 30-day mean, after the %s AH cut. From your own scans and Goonberg Data: fewer days than the web app has.
+%s routes pay: buy at one auction house's lowest, sell at the other's market price, after the selling side's cut (%s Horde, %s Neutral) and a %d%% undercut.
+30d mean
+A z-score needs at least 3 days of prices in the last 30 on this market, and some movement in them.
+Arbitrage compares the Horde and Neutral auction houses, and needs a recent scan of both. Scan the %s auction house (the Neutral ones are Booty Bay, Gadgetzan and Everlook).
+Arbitrage: %d routes between Horde and Neutral that pay after the sell side's cut:
+Buy at the lowest in %s
+Buy at the lowest now
+Cheap (z-score)
+Flips: %d of %d items listed now, at least %s a day, %d days of prices and %d listed. Buy at the lowest, sell at the week's median, after the %s AH cut:
+Half-life
+If it returns to its 30-day mean, after the %s cut
+Listed
+Listed at the buy side
+Looking at %s items...
+Min days
+Min gold/day
+Min listed
+Net gain
+No flip passes these filters. Loosen 'Min gold/day', 'Min days' or 'Min listed'.
+No item has a lowest price and a week of scans to rank yet. Scan the Auction House.
+No item pays after the sell side's cut right now.
+Nothing passes. Loosen it: /goon flips <count> <min gold a day> <min days> <min listed>
+Now
+Profit each, after the %s AH cut
+Quant, %s: %d items by the 30-day z-score (%s first); %d with no half-life %s:
+Rich (z-score)
+Sell
+Sell at the market price in %s
+Sell at the week's median
+Show items with no half-life
+Working it out over a few frames...
+not reverting
+z-score (30 days)
+|cff9e998fGold a day = profit each x sold a day x %d%%: one player's share of a day's sales. An upper bound: cancelled and expired listings count as sold.|r
+|cff9e998fThe two auction houses are separate markets: carry it over yourself. Ranked by profit x the units that could be bought and sold in a day.|r
+|cff9e998fz: how many standard deviations the price is from its 30-day average (under 0: cheaper than usual). Half-life: how many days it has typically taken to close half the gap to its usual level.|r
+Gold/day
+z

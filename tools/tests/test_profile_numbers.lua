@@ -33,6 +33,9 @@ fi.Lab = { MIN_DAYS = 1, MIN_EDGE = 3, DAY_FULL = {}, DAY_NAMES = { "Mon", "Tue"
   Series = function() return { days = { 1, 2, 3 }, price = { 100, 100, 100 } } end,
   WeeklyPattern = function() return {}, nil, 0 end,
   BestWeekly = function() return best end }
+-- (Quant.lua's maths is tested in test_quant_parity.lua: here just its two rows)
+fi.Quant = { AsOf = function() return now end, EndTime = function() return now end,
+  FromSeries = function() return { z = -1.5, halfLife = 3.04 } end }
 fi.load("UI/Profile")
 local T = fi.ChartTab
 
@@ -63,6 +66,10 @@ assert(find(prof.make, "Crafting margin (after cut)") == "-15.6%", "margin: " ..
 evaluate = function() return { cost = 0, complete = true, profit = 760 * S } end
 T:DrawProfile(1)
 assert(find(prof.make, "Crafting margin (after cut)") == nil)
+
+-- --- the quant rows: z-score and half-life
+assert(find(prof.trade, "z-score (30 days)") == "-1.50", "z: " .. tostring(find(prof.trade, "z-score (30 days)")))
+assert(find(prof.trade, "Half-life") == "3.0 days", "half-life: " .. tostring(find(prof.trade, "Half-life")))
 
 -- --- the best flip: one that lost money on average isn't shown as one -----------------
 assert(not prof.week.flip.text:find("Best flip", 1, true), "a losing flip shown: " .. prof.week.flip.text)
