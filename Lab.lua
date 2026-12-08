@@ -28,6 +28,7 @@ local function tzOffset(now)
   u.isdst = date("*t", now).isdst
   return now - time(u)
 end
+LB.TzOffset = tzOffset
 
 -- day number -> 1..7, Monday first (day 0, Jan 1 1970, was a Thursday)
 function LB.Weekday(dayN) return (dayN + 3) % 7 + 1 end
@@ -87,9 +88,10 @@ end
 
 -- What one unit sells for, after being undercut (LB.UNDERCUT under the day's price) and
 -- the AH cut, less one deposit to post it (0 until a post of yours has taught Goonberg
--- the deposit rate). Paper trading (Paper.lua) sells under the same costs.
-function LB.SaleNet(price, dep)
-  return price * (1 - LB.UNDERCUT) * (1 - CUT) - (dep or 0)
+-- the deposit rate). Paper trading (Paper.lua) sells under the same costs. cut: another
+-- market's cut (FI:CutRate(market)); the tested market's by default. Quant.lua sells in either.
+function LB.SaleNet(price, dep, cut)
+  return price * (1 - LB.UNDERCUT) * (1 - (cut or CUT)) - (dep or 0)
 end
 
 -- How a list of trades did. Each trade: { buyDay, sellDay, buy, sell }. A sale counts
