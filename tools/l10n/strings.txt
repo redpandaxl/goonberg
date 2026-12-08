@@ -3061,3 +3061,25 @@ That name is too long: 32 letters at most.
 The last watchlist can't be deleted.
 There's already a watchlist called that.
 There's no watchlist called that.
+%s (%s, opened %s, %s): invested %s, profit %s, %s%%
+%s: %d bought for %s (%s), %d sold, %d left marked at %s. Realized %s, unrealized %s, %s%%
+'%s' isn't a number of each item or an amount of gold (like 50g).
+No paper trades yet. %s
+None of that watchlist's items has a price at that time.
+Paper trade %s (%s, opened %s, %s): %s
+Paper trade %s deleted.
+That watchlist is empty.
+There's already a paper trade called %s.
+There's no paper trade called %s.
+Total: invested %s, realized %s, unrealized %s (left held, marked to market), %s%% over %d days, %s a day
+Which day? Use a weekday, like: exit day Wednesday
+all sold
+bought up the scan's depth
+bought up the scan's depth, past its last level
+exit %s
+exit after %d days
+exit at %g%%
+no exit
+exited
+open
+Usage: /goon paper open <name> [qty|gold] [exit day <weekday>|exit after <days>|exit target <pct>%] [list <watchlist>]  |  /goon paper list  |  /goon paper show <name>  |  /goon paper delete <name>

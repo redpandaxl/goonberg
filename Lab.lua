@@ -32,6 +32,10 @@ end
 -- day number -> 1..7, Monday first (day 0, Jan 1 1970, was a Thursday)
 function LB.Weekday(dayN) return (dayN + 3) % 7 + 1 end
 
+-- The local day a time falls on, as a day number
+-- (the zone offset is taken at `now`, as LB:Series does, so both agree on the day)
+function LB.DayNumber(t, now) return math.floor((t + tzOffset(now or t)) / DAY) end
+
 ---One price a day for an item: { days = { day number, ... }, price = { [day] = copper },
 ---sold = { [day] = units } }, oldest first. Includes Goonberg Data's prices when installed.
 ---@return table? series
@@ -81,6 +85,13 @@ function LB:Series(itemID, now)
   return s
 end
 
+-- What one unit sells for, after being undercut (LB.UNDERCUT under the day's price) and
+-- the AH cut, less one deposit to post it (0 until a post of yours has taught Goonberg
+-- the deposit rate). Paper trading (Paper.lua) sells under the same costs.
+function LB.SaleNet(price, dep)
+  return price * (1 - LB.UNDERCUT) * (1 - CUT) - (dep or 0)
+end
+
 -- How a list of trades did. Each trade: { buyDay, sellDay, buy, sell }. A sale counts
 -- LB.UNDERCUT under its day's price, after the AH cut, less one deposit (s.dep).
 local function summarize(trades, s)
@@ -88,7 +99,7 @@ local function summarize(trades, s)
   local dep = s and s.dep or 0
   local n, wins, sumPct, sumProfit, best, worst = #trades, 0, 0, 0, -math.huge, math.huge
   for _, tr in ipairs(trades) do
-    local profit = tr.sell * (1 - LB.UNDERCUT) * (1 - CUT) - tr.buy - dep
+    local profit = LB.SaleNet(tr.sell, dep) - tr.buy
     local pct = profit / tr.buy * 100
     tr.profit, tr.pct = profit, pct
     if profit > 0 then wins = wins + 1 end

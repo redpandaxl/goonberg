@@ -718,7 +718,7 @@ end
 -- FI.market is the market the tabs show ("home" or "neutral").
 -- ---------------------------------------------------------------------------
 FI.market = "home"
-local PERSONAL = { ledger = true, recipes = true, watch = true, watchlists = true, activeWatchlist = true, board = true, syncPeers = true, lastOnline = true, bank = true }
+local PERSONAL = { ledger = true, recipes = true, watch = true, watchlists = true, activeWatchlist = true, paper = true, board = true, syncPeers = true, lastOnline = true, bank = true }
 
 local function newMarket()
   return { items = {}, index = {}, watch = {}, lastScan = 0, scans = 0 }
@@ -905,6 +905,7 @@ local help = {
   "/goon scan  - full Auction House scan (AH must be open)",
   "/goon watch <item>  |  /goon unwatch <item>",
   "/goon watch export [<list>]  - a code for a watchlist to give someone  |  /goon watch import <code>  - add a shared watchlist",
+  "/goon paper open <name> [qty|gold] [exit day <weekday>|exit after <days>|exit target <pct>%] [list <watchlist>]  - paper trade a watchlist  |  /goon paper list  |  /goon paper show <name>",
   "/goon alert <item> below|above <price>  (e.g. 3g50s)",
   "/goon alert <item> clear",
   "/goon post <item> [guild|party|raid|say]  - share a price",
@@ -1125,6 +1126,8 @@ SlashCmdList.GOONBERG = function(msg)
     end
   elseif cmd == "lab" then
     FI.UI:Show("lab")
+  elseif cmd == "paper" then
+    FI.Paper:Command(rest)
   elseif cmd == "scan" then
     FI.Scanner:Start(true)
   elseif cmd == "watch" and rest:lower():match("^export%f[%A]") then

@@ -231,6 +231,22 @@ end
 local function newest(a, b) return (a or b) and math.max(a or 0, b or 0) or nil end
 local function used(r) return math.max(r.lastScan or 0, r.lastOnline or 0) end
 
+-- Two saved lists of named entries (paper trades), by name: `first`'s entries, then
+-- those of `second` whose name isn't there yet
+local function mergeNamed(first, second)
+  local out, seen = {}, {}
+  for _, list in ipairs({ first or {}, second or {} }) do
+    for _, e in ipairs(list) do
+      local k = type(e) == "table" and type(e.name) == "string" and e.name:lower()
+      if k and not seen[k] then
+        seen[k] = true
+        out[#out + 1] = e
+      end
+    end
+  end
+  return out
+end
+
 -- Everything in `src` goes into `dst` (in place: others hold on to it)
 local function mergeMarket(dst, src)
   -- what 0.46.0 saved goes first, or cleaning it later would take good days with it
@@ -262,6 +278,12 @@ local function mergeMarket(dst, src)
     if srcNewer then first, second, active = src.watchlists, dst.watchlists, src.activeWatchlist or active end
     dst.watchlists = FI.Alerts.MergeWatchlists(first, second)
     dst.activeWatchlist = active or src.activeWatchlist
+  end
+  -- paper trades (Paper.lua) go by name too, the newer copy's first
+  if type(src.paper) == "table" or type(dst.paper) == "table" then
+    local first, second = dst.paper, src.paper
+    if srcNewer then first, second = src.paper, dst.paper end
+    dst.paper = mergeNamed(first, second)
   end
 end
 

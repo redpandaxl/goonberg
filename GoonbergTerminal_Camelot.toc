@@ -30,6 +30,7 @@ Disenchant\NoDE.lua
 Disenchant.lua
 Deals.lua
 Lab.lua
+Paper.lua
 Casino.lua
 Slots.lua
 CasinoTable.lua
