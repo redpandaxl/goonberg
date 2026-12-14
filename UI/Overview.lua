@@ -2,7 +2,8 @@
 ---@type string, GoonbergTerminal
 local _, FI = ...
 ---@class GT.OverviewTab
-local O = { cat = "All", move = "All", tf = "24h", sort = "sold", dir = -1, search = "", minP = nil, maxP = nil, mode = "Table", minSold = "Any" }
+local O = { cat = "All", move = "All", tf = "24h", sort = "sold", dir = -1, search = "", minP = nil, maxP = nil, mode = "Table", minSold = "Any",
+  sel = {} } -- sel: item IDs ticked for Watch, anchor: the last one Ctrl- or Shift-clicked
 -- How many must sell a day (est., over the week) to be shown: the Deals tab's choices.
 -- Sorted by % move, an item nobody buys tops the list on one odd listing otherwise.
 local SOLD_ENTRIES = { "Any", "1+", "5+", "20+", "50+" }
@@ -65,6 +66,9 @@ local function makeRow(parent, i)
   local line = W.Tex(r, C.border, 0.6, "BORDER")
   line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT"); line:SetHeight(1)
 
+  r.sel = W.Tex(r, C.gold, 0.22, "BACKGROUND")
+  r.sel:SetAllPoints()
+
   r.cells = {}
   for _, col in ipairs(COLS) do
     if col.key == "name" then
@@ -91,11 +95,12 @@ local function makeRow(parent, i)
   r:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT")
     GameTooltip:SetItemByID(self.itemID)
-    GameTooltip:AddLine(FI.Tr("|cff9e998fClick to open the chart. Shift-click to link.|r"))
+    GameTooltip:AddLine(FI.Tr("|cff9e998fClick to open the chart. Ctrl-click to select, then Shift-click for a range. Shift-click links.|r"))
     GameTooltip:Show()
   end)
   r:SetScript("OnLeave", GameTooltip_Hide)
   r:SetScript("OnClick", function(self)
+    if O:Click(self.index, IsControlKeyDown(), IsShiftKeyDown()) then return end
     if IsModifiedClick("CHATLINK") then
       local link = FI:ItemLink(self.itemID)
       if link then ChatEdit_InsertLink(link) end
@@ -108,7 +113,8 @@ end
 
 local function updateRow(r, i)
   local row = O.rows[i]
-  r.itemID = row.id
+  r.itemID, r.index = row.id, i
+  r.sel:SetShown(O.sel[row.id] == true)
   r.cells.rank:SetText(FI.Tr(i))
   r.icon:SetTexture(FI:ItemIcon(row.id))
   if not row.name or row.loading then row.name, row.loading = FI:ItemName(row.id); row.lname = nil end
@@ -296,6 +302,21 @@ function O:Build(parent)
     self.headers[#self.headers + 1] = b
   end
 
+  -- Watch: in the header's empty stretch between Item and Price
+  local watch = W.Button(head, "", 190, 22, "gold")
+  watch:SetPoint("LEFT", head, "LEFT", 120, 0)
+  watch:SetScript("OnClick", function() O:TogglePicker() end)
+  local clear = W.Button(head, "Clear", 56, 22, "pill")
+  clear:SetPoint("LEFT", watch, "RIGHT", 6, 0)
+  clear:SetScript("OnClick", function() O:ClearSelection(); O:SelectionChanged() end)
+  local picker = W.Box(tab, C.panel, C.border)
+  picker:SetFrameStrata("DIALOG")
+  picker:SetPoint("TOPLEFT", watch, "BOTTOMLEFT", 0, -2)
+  picker.rows = {}
+  picker:Hide()
+  tab:HookScript("OnHide", function() picker:Hide() end)
+  self.watchBtn, self.clearBtn, self.picker = watch, clear, picker
+
   local holder = CreateFrame("Frame", nil, tbl)
   holder:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0)
   holder:SetPoint("BOTTOMRIGHT", tbl, "BOTTOMRIGHT", -1, 26)
@@ -344,6 +365,134 @@ function O:UpdateHeaders()
       b:SetWidth(b.text:GetStringWidth() + 2)
     end
   end
+end
+
+-- Selection for the Watch button. Ctrl-click ticks a row; Shift-click ticks every row
+-- from the last one clicked (once one has been). A plain click is unchanged. With
+-- nothing ticked the button takes every row the filters match, on every page.
+function O:Click(i, ctrl, shift)
+  local row = self.rows[i]
+  if not row then return false end
+  if shift and self.anchor then
+    local from = i
+    for j, r in ipairs(self.rows) do if r.id == self.anchor then from = j; break end end
+    for j = math.min(from, i), math.max(from, i) do self.sel[self.rows[j].id] = true end
+  elseif ctrl then
+    self.sel[row.id] = not self.sel[row.id] or nil
+  else
+    return false
+  end
+  self.anchor = row.id
+  self:SelectionChanged()
+  return true
+end
+
+-- the ticked items still in the list, in table order
+function O:Selected()
+  local ids = {}
+  for _, r in ipairs(self.rows) do
+    if self.sel[r.id] then ids[#ids + 1] = r.id end
+  end
+  return ids
+end
+
+function O:Targets()
+  local ids = self:Selected()
+  if #ids == 0 then
+    for i, r in ipairs(self.rows) do ids[i] = r.id end
+  end
+  return ids
+end
+
+function O:ClearSelection()
+  self.sel, self.anchor = {}, nil
+  if self.picker then self.picker:Hide() end
+end
+
+function O:SelectionChanged()
+  self.list:Refresh()
+  self:UpdateWatchButton()
+end
+
+function O:UpdateWatchButton()
+  if not self.watchBtn then return end
+  local n = #self:Selected()
+  self.watchBtn:SetLabel(n > 0 and ("Watch (%s)"):format(FI.Number(n))
+    or ("Watch all shown (%s)"):format(FI.Number(#self.rows)))
+  self.watchBtn:SetShown(#self.rows > 0)
+  self.clearBtn:SetShown(n > 0)
+end
+
+local NEW_LIST = "\1new" -- control characters can't be in a list's name, so this is no list
+local NEW_LIST_WHY = { empty = "Give the watchlist a name.", long = "That name is too long: 32 letters at most." }
+
+function O:WatchInto(name, ids)
+  local added, already, list = FI.Alerts:AddManyToWatchlist(name, ids)
+  if not added then return FI:Print(("There's no watchlist called %s."):format(name)) end
+  if added == 0 then
+    FI:Print(already == 1 and ("That item was already on %s."):format(list)
+      or ("All %d items were already on %s."):format(already, list))
+  else
+    FI:Print(("Added %d %s to %s%s."):format(added, added == 1 and "item" or "items", list,
+      already > 0 and (" (%d already there)"):format(already) or ""))
+  end
+  self:ClearSelection()
+  self:SelectionChanged()
+end
+
+function O:WatchIntoNew(text, ids)
+  local A = FI.Alerts
+  local ok, why = A:CreateWatchlist(text)
+  if not ok and why ~= "exists" then return FI:Print(NEW_LIST_WHY[why]) end
+  if ok then A:SetActiveWatchlist(text) end
+  self:WatchInto(text, ids)
+end
+
+function O:PromptNewList(ids)
+  local dialogs = _G.StaticPopupDialogs
+  if not (dialogs and _G.StaticPopup_Show) then return end
+  dialogs.GOONBERG_NEWLIST = dialogs.GOONBERG_NEWLIST or {
+    text = "Goonberg Terminal: name the new watchlist",
+    button1 = _G.ACCEPT or "Add", button2 = _G.CANCEL or "Cancel",
+    hasEditBox = true, maxLetters = FI.Alerts.LIST_NAME_MAX,
+    OnAccept = function(dialog)
+      local box = dialog.editBox or dialog.EditBox
+      O:WatchIntoNew(box:GetText(), O.pendingIds)
+    end,
+    timeout = 0, whileDead = true, hideOnEscape = true,
+  }
+  self.pendingIds = ids
+  _G.StaticPopup_Show("GOONBERG_NEWLIST")
+end
+
+-- the lists under the Watch button, and "New list..."; what's added is fixed at the click
+function O:TogglePicker()
+  local pick = self.picker
+  if pick:IsShown() then return pick:Hide() end
+  local A = FI.Alerts
+  local entries = {}
+  for i, name in ipairs(A:WatchlistNames()) do
+    entries[i] = { ("%s (%d)"):format(name, #A:WatchlistItems(name)), name }
+  end
+  entries[#entries + 1] = { "New list...", NEW_LIST }
+  for i, e in ipairs(entries) do
+    local b = pick.rows[i]
+    if not b then
+      b = W.Button(pick, "", 186, 22, "item")
+      b:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 22)
+      pick.rows[i] = b
+    end
+    b:SetLabel(e[1])
+    b:SetScript("OnClick", function()
+      pick:Hide()
+      local ids = self:Targets()
+      if e[2] == NEW_LIST then self:PromptNewList(ids) else self:WatchInto(e[2], ids) end
+    end)
+    b:Show()
+  end
+  for i = #entries + 1, #pick.rows do pick.rows[i]:Hide() end
+  pick:SetSize(190, #entries * 22 + 4)
+  pick:Show()
 end
 
 -- the first change column shows the chosen timeframe (24h when 7d is chosen)
@@ -499,8 +648,9 @@ function O:Refresh()
   self.cards[5].sub:SetTextColor(C.down[1], C.down[2], C.down[3])
 
   -- Rows
-  local filterKey2 = table.concat({ tostring(data), self.cat, self.move, self.move ~= "All" and self.tf or "", self.search,
+  local selSig = table.concat({ self.cat, self.move, self.move ~= "All" and self.tf or "", self.search,
     self.minP or "", self.maxP or "", self.minSold, hiddenKey }, "|")
+  local filterKey2 = tostring(data) .. "|" .. selSig
   local filterSame = not same and self.filterMemo == filterKey2 and self.filtered
   local rows = {}
   if filterSame then for i, r in ipairs(self.filtered) do rows[i] = r end end
@@ -585,6 +735,8 @@ function O:Refresh()
   self.heat:SetShown(heat)
   if heat then FI.Heatmap:Show(rows, key, self.tf) end
   if not same then PRICE:Fit(rows, "price") end
+  -- a new search or filter drops the ticks (a new scan, or a sort, keeps them)
+  if selSig ~= self.selSig then self.selSig = selSig; self:ClearSelection() end
   local filterKey = table.concat({ self.cat, self.move, self.tf, self.sort, self.dir, self.search,
     self.minP or "", self.maxP or "", self.minSold }, "|")
   if self.lastFilter ~= filterKey then
@@ -592,6 +744,7 @@ function O:Refresh()
     self.lastFilter = filterKey
   end
   self.list:SetCount(#rows)
+  self:UpdateWatchButton()
   self:UpdateHeaders()
 
   if #data.rows == 0 then

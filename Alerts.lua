@@ -246,19 +246,34 @@ function A:DeleteWatchlist(name)
   return true
 end
 
----Puts an item on a watchlist (nil: the active one), and watches it
-function A:AddToWatchlist(name, itemID)
+---Puts items on a watchlist (nil: the active one), and watches them.
+---@return integer? added  nil when there's no such list
+---@return integer already  how many were on the list already
+---@return string? listName  the list as it's spelled
+function A:AddManyToWatchlist(name, itemIDs)
   local realm = home()
   local lists = ensureLists(realm)
   local at = name == nil and activeIndex(realm) or findList(lists, name)
-  if not at or type(itemID) ~= "number" then return false end
-  local added = addItem(lists[at], itemID)
-  if not realm.watch[itemID] then
-    realm.watch[itemID] = { added = time() }
-    added = true
+  if not at then return nil, 0 end
+  local added, already = 0, 0
+  for _, itemID in ipairs(itemIDs) do
+    if type(itemID) == "number" then
+      local new = addItem(lists[at], itemID)
+      if not realm.watch[itemID] then
+        realm.watch[itemID] = { added = time() }
+        new = true
+      end
+      if new then added = added + 1 else already = already + 1 end
+    end
   end
-  if added then FI:Fire("FI_WATCH_CHANGED") end
-  return true
+  if added > 0 then FI:Fire("FI_WATCH_CHANGED") end
+  return added, already, lists[at].name
+end
+
+---Puts an item on a watchlist (nil: the active one), and watches it
+function A:AddToWatchlist(name, itemID)
+  if type(itemID) ~= "number" then return false end
+  return self:AddManyToWatchlist(name, { itemID }) ~= nil
 end
 
 -- Off this list only: an item on no other list stops being watched, with its alerts
