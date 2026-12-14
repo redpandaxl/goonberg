@@ -7,7 +7,7 @@ Development moves to omapanda. This file is the state of the fork at handoff.
 | Branch | Head | What it has |
 |---|---|---|
 | `main` | d519781 | Upstream v0.70.0 exactly. Not pushed from here; origin/main is still 0.69.1. |
-| `feat/multi-watchlists` | 48e30c3 | Multiple named watchlists, GTWL1 share codes (Alerts.lua). Merged with 0.70.0. |
+| `feat/multi-watchlists` | fffadbf on origin (local 48e30c3) | Multiple named watchlists, GTWL1 share codes (Alerts.lua). Origin already had these 3 commits rebased onto 0.70.0 (pushed Dec 8 from elsewhere); same tree as local 48e30c3, so it was left as is. |
 | `feat/paper-trading` | cff7f3b | Multi-watchlists plus paper trading (Paper.lua) and paper results. Merged with 0.70.0. |
 | `feat/quant-views` | 63a3dd9 | Paper-trading plus Flips, Arbitrage and Quant (Quant.lua, UI/Quant.lua, Lab views, `/goon flips`, `/goon arb`, `/goon quant cheap|rich`, z and half-life on the item profile). Merged with 0.70.0. |
 | `wip/pc-0.70.0` | this commit | `feat/quant-views` plus this file. The 0.70.0 integration branch. |
